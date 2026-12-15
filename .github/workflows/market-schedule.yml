@@ -1,0 +1,80 @@
+name: Scheduled Market Crawl & Feishu Notify
+
+on:
+  workflow_dispatch:
+    inputs:
+      session_mode:
+        description: '采集时段模式 (auto / open / close)'
+        required: false
+        default: 'auto'
+  schedule:
+    # 周一至周五 北京时间 09:40 (UTC 01:40) —— 大A早盘开盘简报
+    - cron: '40 1 * * 1-5'
+    # 周一至周五 北京时间 15:05 (UTC 07:05) —— 大A全天收盘复盘
+    - cron: '5 7 * * 1-5'
+
+concurrency:
+  group: stock-market-daily-crawl
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  crawl-notify-deploy:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Crawl market data & analyze
+        env:
+          PRIMARY_DATA_SOURCE: ${{ vars.PRIMARY_DATA_SOURCE || 'eastmoney' }}
+          SESSION_MODE: ${{ github.event.inputs.session_mode || 'auto' }}
+        run: npm run crawl
+
+      - name: Run unit tests & build static site
+        env:
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.pages.dev' }}
+        run: |
+          npm test
+          npm run build
+
+      - name: Push card to Feishu group bot
+        env:
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.pages.dev' }}
+        run: npm run notify
+
+      - name: Commit & push daily market archive
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): update market snapshot $(date -u +'%Y-%m-%d %H:%M')"
+            git push origin HEAD:main
+          else
+            echo "No data changes to commit."
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            npx --yes wrangler pages deploy dist --project-name=stock-market-daily --branch=main
+          else
+            echo "CLOUDFLARE_API_TOKEN not set; skipping GitHub Actions deploy (Cloudflare Git integration or local wrangler can still deploy)."
+          fi

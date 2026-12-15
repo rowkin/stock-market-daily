@@ -1,0 +1,15 @@
+{
+  "latestDate": "2026-12-15",
+  "updatedAt": "2026-12-15T12:50:57.203Z",
+  "updatedAtCst": "2026-12-15 20:50:57 CST",
+  "dates": [
+    {
+      "date": "2026-12-15",
+      "hasOpen": false,
+      "hasClose": true,
+      "shPrice": 3627.56,
+      "shPct": -0.14,
+      "mood": "震荡分化"
+    }
+  ]
+}

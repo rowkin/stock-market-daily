@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大A与全球指数 · 开盘收盘分析看板</title>
+  <meta name="description" content="大A核心指数与全球常见指数开盘收盘分析看板，支持多方数据源切换、搜索添加关注个股趋势与飞书群机器人定时推送。" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">A股</div>
+        <div>
+          <h1>大A与全球指数 · 开盘收盘看板 <span class="brand-sub">Market Radar</span></h1>
+          <p class="brand-desc">开盘竞价与收盘复盘 · 多方数据源自动容灾 · 自选股趋势追踪 · 飞书群定时推送</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="sync-status-pill" class="meta-pill">同步中...</span>
+        <button id="btn-refresh-live" class="btn btn-primary" type="button">实时刷新</button>
+        <button id="btn-open-settings" class="btn btn-ghost" type="button">⚙️ 数据源与飞书设置</button>
+        <a class="btn btn-ghost" href="./feed.xml" target="_blank" rel="noopener noreferrer">RSS</a>
+        <button id="btn-theme" class="btn btn-ghost" type="button">深色模式</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <div class="container nav-tabs-inner">
+      <button class="tab-btn active" data-tab="overview" type="button">开盘 / 收盘分析</button>
+      <button class="tab-btn" data-tab="watchlist" type="button">搜索与自选股趋势</button>
+      <button class="tab-btn" data-tab="sources" type="button">多数据源与历史归档</button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <!-- Tab 1: 开盘 / 收盘分析 -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="view-mode-toggle" id="session-toggle">
+            <button class="filter-chip active" data-session="latest" type="button">最新快照</button>
+            <button class="filter-chip" data-session="open" type="button">早盘开盘</button>
+            <button class="filter-chip" data-session="close" type="button">全天收盘</button>
+          </div>
+          <div class="date-strip" id="date-strip">
+            <span class="skeleton skeleton-pill"></span>
+            <span class="skeleton skeleton-pill"></span>
+            <span class="skeleton skeleton-pill"></span>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <span id="active-source-badge" class="meta-pill">数据源：加载中...</span>
+        </div>
+      </div>
+
+      <!-- 核心宏观与情绪概览 -->
+      <div id="market-summary-grid" class="summary-cards">
+        <div class="stat-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div></div>
+        <div class="stat-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div></div>
+        <div class="stat-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div></div>
+        <div class="stat-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div></div>
+      </div>
+
+      <!-- 大A 核心指数 -->
+      <div class="section-header">
+        <h2>🇨🇳 大A 核心指数</h2>
+        <span class="section-hint">点击任意指数卡片可直接在下方查看 K 线趋势与均线支撑</span>
+      </div>
+      <div id="ashare-grid" class="index-grid">
+        <div class="index-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div></div>
+        <div class="index-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div></div>
+        <div class="index-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div></div>
+        <div class="index-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div></div>
+      </div>
+
+      <!-- 全球常见指数 -->
+      <div class="section-header">
+        <h2>🌐 全球常见指数</h2>
+        <span class="section-hint">港股（恒生/恒科）与美股核心基准（标普500/纳斯达克/道琼斯）</span>
+      </div>
+      <div id="global-grid" class="index-grid">
+        <div class="index-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div></div>
+        <div class="index-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div></div>
+        <div class="index-card skeleton-card"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-title"></div></div>
+      </div>
+
+      <!-- 企稳信号与策略建议 + 快捷趋势预览 -->
+      <div class="two-col-layout">
+        <div class="panel-card" id="signals-panel">
+          <div class="panel-title-row">
+            <h3>🚨 企稳信号与策略建议</h3>
+            <button id="btn-push-feishu-now" class="btn btn-sm btn-ghost" type="button">推送此复盘到飞书</button>
+          </div>
+          <div id="signals-body">
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-box"></div>
+          </div>
+        </div>
+
+        <div class="panel-card" id="overview-chart-panel">
+          <div class="panel-title-row">
+            <h3 id="overview-chart-title">📈 指数趋势图 · 上证指数</h3>
+            <div class="range-chips" id="overview-range-chips">
+              <button class="filter-chip" data-days="20" type="button">20日</button>
+              <button class="filter-chip active" data-days="60" type="button">60日</button>
+              <button class="filter-chip" data-days="120" type="button">120日</button>
+            </div>
+          </div>
+          <div id="overview-chart-container" class="chart-box">
+            <div class="skeleton skeleton-box"></div>
+          </div>
+          <div id="overview-chart-meta" class="chart-meta-bar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 搜索与自选股趋势 -->
+    <section id="tab-watchlist" class="tab-panel">
+      <div class="search-hero panel-card">
+        <div class="search-hero-row">
+          <div class="search-input-wrap">
+            <input id="stock-search-input" type="search" placeholder="输入股票代码、名称或拼音首字母（如 600519、贵州茅台、513500、AAPL）..." autocomplete="off" />
+            <button id="btn-stock-search" class="btn btn-primary" type="button">搜索标的</button>
+          </div>
+          <span class="section-hint">支持沪深京 A股、场内 ETF、港股与美股，添加后自动保存在本地并实时刷新</span>
+        </div>
+        <div id="stock-search-results" class="search-results hidden"></div>
+      </div>
+
+      <div class="two-col-layout watchlist-layout">
+        <div class="panel-card">
+          <div class="panel-title-row">
+            <h3>⭐ 我的关注列表</h3>
+            <button id="btn-reset-watchlist" class="btn btn-sm btn-ghost" type="button">恢复默认</button>
+          </div>
+          <div id="watchlist-items" class="watchlist-list">
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line"></div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title-row">
+            <h3 id="watch-chart-title">📊 个股趋势分析</h3>
+            <div class="range-chips" id="watch-range-chips">
+              <button class="filter-chip" data-days="20" type="button">20日</button>
+              <button class="filter-chip active" data-days="60" type="button">60日</button>
+              <button class="filter-chip" data-days="120" type="button">120日</button>
+            </div>
+          </div>
+          <div id="watch-chart-container" class="chart-box">
+            <div class="skeleton skeleton-box"></div>
+          </div>
+          <div id="watch-chart-meta" class="chart-meta-bar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: 多数据源与历史归档 -->
+    <section id="tab-sources" class="tab-panel">
+      <div class="panel-card">
+        <div class="panel-title-row">
+          <h3>🔌 内置多方数据源实时健康度</h3>
+          <button id="btn-probe-sources" class="btn btn-sm btn-primary" type="button">立即测速探测</button>
+        </div>
+        <div id="sources-health-grid" class="sources-grid">
+          <div class="skeleton skeleton-box"></div>
+        </div>
+      </div>
+
+      <div class="panel-card" style="margin-top: 18px;">
+        <div class="panel-title-row">
+          <h3>🗂 每日开盘 / 收盘归档记录</h3>
+          <span class="section-hint">由 GitHub Actions 在每个交易日 09:40 与 15:05 自动采集归档</span>
+        </div>
+        <div id="archive-table-wrap" class="table-wrap">
+          <div class="skeleton skeleton-box"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 设置面板 Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="settings-modal-title">⚙️ 数据源与飞书机器人设置</h2>
+        <button id="btn-close-settings" class="btn btn-sm btn-ghost" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">
+          <h3>1. 多方行情数据源配置</h3>
+          <div class="form-grid">
+            <label class="form-field">
+              <span>首选主数据源</span>
+              <select id="cfg-primary-source">
+                <option value="eastmoney">东方财富 (Eastmoney · 推荐)</option>
+                <option value="tencent">腾讯财经 (Tencent · 极速备源)</option>
+                <option value="sina">新浪财经 (Sina · 实时快照)</option>
+                <option value="yahoo">Yahoo Finance (全球指数备源)</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span>自动刷新频率</span>
+              <select id="cfg-refresh-interval">
+                <option value="0">手动刷新</option>
+                <option value="15000">每 15 秒</option>
+                <option value="30000">每 30 秒</option>
+                <option value="60000">每 60 秒</option>
+              </select>
+            </label>
+          </div>
+          <label class="form-check">
+            <input id="cfg-failover" type="checkbox" checked />
+            <span>启用自动容灾切换（主源超时或无数据时，自动按优先级切换备源）</span>
+          </label>
+          <label class="form-field" style="margin-top: 10px;">
+            <span>自定义行情代理 Base URL（可选，留空使用内置官方通道）</span>
+            <input id="cfg-custom-url" type="url" placeholder="https://your-proxy.example.com" />
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h3>2. 飞书群机器人绑定（即时测试 &amp; 定时推送）</h3>
+          <label class="form-field">
+            <span>飞书自定义机器人 Webhook URL</span>
+            <input id="cfg-feishu-webhook" type="url" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." />
+          </label>
+          <label class="form-field" style="margin-top: 10px;">
+            <span>签名校验密钥 Secret（若飞书机器人开启了签名校验请填写）</span>
+            <input id="cfg-feishu-secret" type="password" placeholder="可选，例如 SEC..." />
+          </label>
+          <div class="settings-inline-actions">
+            <button id="btn-test-feishu" class="btn btn-sm btn-primary" type="button">发送测试卡片到飞书群</button>
+            <span id="feishu-test-status" class="section-hint"></span>
+          </div>
+          <p class="help-note">
+            💡 定时自动推送需在 GitHub 仓库 <code>Settings → Secrets and variables → Actions</code> 中配置同名 Secret：
+            <code>FEISHU_WEBHOOK_URL</code> 与 <code>FEISHU_WEBHOOK_SECRET</code>。
+          </p>
+        </div>
+
+        <div class="settings-section">
+          <h3>3. 看板显示偏好</h3>
+          <label class="form-field">
+            <span>涨跌配色习惯</span>
+            <select id="cfg-color-scheme">
+              <option value="cn">红涨绿跌（A股标准）</option>
+              <option value="intl">绿涨红跌（国际标准）</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-reset-settings" class="btn btn-ghost" type="button">恢复默认</button>
+        <button id="btn-save-settings" class="btn btn-primary" type="button">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>大A与全球指数开盘收盘分析看板 · 托管于 GitHub &amp; Cloudflare Pages</span>
+      <span>⚠️ 风险提示：本看板数据与信号仅供参考，不构成投资建议。</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

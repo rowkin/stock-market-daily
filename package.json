@@ -1,0 +1,26 @@
+{
+  "name": "stock-market-daily",
+  "version": "1.0.0",
+  "description": "大A与全球常见指数开盘/收盘分析看板：支持多方数据源切换、个股搜索趋势追踪、企稳信号诊断与飞书机器人定时推送",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "crawl": "node scripts/crawl.mjs",
+    "notify": "node scripts/notify-feishu.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && npx wrangler pages dev dist --compatibility-date=2025-01-01",
+    "test": "node --test tests/*.test.mjs",
+    "deploy": "npm run build && npx wrangler pages deploy dist --project-name=stock-market-daily"
+  },
+  "keywords": [
+    "stock-dashboard",
+    "a-share",
+    "market-analysis",
+    "feishu-bot",
+    "cloudflare-pages"
+  ],
+  "author": "79team",
+  "license": "MIT"
+}
