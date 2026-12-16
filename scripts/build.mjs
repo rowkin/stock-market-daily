@@ -37,7 +37,7 @@ async function copyDir(src, dest) {
 async function generateRssFeed() {
   try {
     const index = JSON.parse(await fs.readFile(path.join(DATA_DIR, 'index.json'), 'utf8'));
-    const dashboardUrl = process.env.DASHBOARD_URL || 'https://stock-market-daily.pages.dev';
+    const dashboardUrl = process.env.DASHBOARD_URL || 'https://stock-market-daily.rowkin.xyz';
     const items = [];
 
     for (const d of (index.dates || []).slice(0, 15)) {

@@ -44,7 +44,7 @@ jobs:
 
       - name: Run unit tests & build static site
         env:
-          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.pages.dev' }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.rowkin.xyz' }}
         run: |
           npm test
           npm run build
@@ -53,7 +53,7 @@ jobs:
         env:
           FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
           FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
-          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.pages.dev' }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.rowkin.xyz' }}
         run: npm run notify
 
       - name: Commit & push daily market archive

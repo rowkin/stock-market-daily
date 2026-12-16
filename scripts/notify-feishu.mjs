@@ -26,7 +26,7 @@ function fmtPct(v) {
   return `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
 }
 
-export function buildFeishuCard(latest, dashboardUrl = 'https://stock-market-daily.pages.dev') {
+export function buildFeishuCard(latest, dashboardUrl = 'https://stock-market-daily.rowkin.xyz') {
   const analysis = latest.analysis || {};
   const aShares = latest.aShareIndices || [];
   const globals = latest.globalIndices || [];
@@ -93,7 +93,7 @@ async function main() {
   }
 
   const latest = JSON.parse(await fs.readFile(LATEST_PATH, 'utf8'));
-  const dashboardUrl = process.env.DASHBOARD_URL || 'https://stock-market-daily.pages.dev';
+  const dashboardUrl = process.env.DASHBOARD_URL || 'https://stock-market-daily.rowkin.xyz';
   const payload = buildFeishuCard(latest, dashboardUrl);
 
   const secret = (process.env.FEISHU_WEBHOOK_SECRET || '').trim();

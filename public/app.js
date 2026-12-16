@@ -156,7 +156,7 @@ async function loadInitialData() {
     renderArchiveTable();
     renderSourcesHealth(latestData.providerHealth || []);
     loadOverviewChart(state.selectedOverviewSymbol, state.selectedOverviewName, state.overviewDays);
-    refreshWatchlistQuotes();
+    refreshLiveMarket();
     loadWatchChart(state.selectedWatchSymbol, state.selectedWatchName, state.watchDays);
   } catch (err) {
     document.getElementById('sync-status-pill').textContent = `加载失败: ${err.message}`;
@@ -180,6 +180,23 @@ function getActiveSnapshot() {
   if (state.sessionView === 'open' && state.dayData.openSnapshot) return state.dayData.openSnapshot;
   if (state.sessionView === 'close' && state.dayData.closeSnapshot) return state.dayData.closeSnapshot;
   return state.dayData.latest || state.dayData.closeSnapshot || state.dayData.openSnapshot;
+}
+
+function updateSessionToggleAvailability() {
+  const openBtn = document.querySelector('#session-toggle [data-session="open"]');
+  const closeBtn = document.querySelector('#session-toggle [data-session="close"]');
+  if (openBtn) {
+    const hasOpen = Boolean(state.dayData?.openSnapshot);
+    openBtn.disabled = !hasOpen;
+    openBtn.style.opacity = hasOpen ? '1' : '0.45';
+    openBtn.title = hasOpen ? '查看当日早盘开盘快照' : '该交易日暂无早盘开盘归档';
+  }
+  if (closeBtn) {
+    const hasClose = Boolean(state.dayData?.closeSnapshot);
+    closeBtn.disabled = !hasClose;
+    closeBtn.style.opacity = hasClose ? '1' : '0.45';
+    closeBtn.title = hasClose ? '查看当日全天收盘快照' : '15:05 收盘后自动生成收盘归档';
+  }
 }
 
 /* ==================== 实时行情刷新 ==================== */
@@ -244,6 +261,7 @@ function mergeLive(item) {
 }
 
 function renderOverview(isLive = false) {
+  updateSessionToggleAvailability();
   const snap = getActiveSnapshot();
   if (!snap) return;
 
@@ -257,22 +275,37 @@ function renderOverview(isLive = false) {
   }
 
   const sh = aShares[0] || {};
+  const sz = aShares[1] || {};
   const cyb = aShares[2] || {};
+
+  // 实时行情刷新后同步重算核心摘要指标
+  const liveTotalYuan = Number(sh.amount || 0) + Number(sz.amount || 0);
+  const totalAmountTrillion = liveTotalYuan > 0 ? (liveTotalYuan / 1e12).toFixed(2) : analysis.totalAmountTrillion;
+  const totalAmountYi = liveTotalYuan > 0 ? Math.round(liveTotalYuan / 1e8) : analysis.totalAmountYi;
+  const corePcts = [sh.changePct, sz.changePct, cyb.changePct].filter((v) => typeof v === 'number');
+  const avgCorePct = corePcts.length === 3 ? corePcts.reduce((a, b) => a + b, 0) / 3 : analysis.avgCorePct;
+  const openGapPct = sh.prevClose && sh.open ? ((sh.open - sh.prevClose) / sh.prevClose) * 100 : null;
+  const openGapLabel =
+    openGapPct !== null
+      ? `${openGapPct >= 0.3 ? '高开' : openGapPct <= -0.3 ? '低开' : '微幅'} ${openGapPct >= 0 ? '+' : ''}${openGapPct.toFixed(2)}%`
+      : analysis.openGapLabel;
+  const sessionTitle = isLive ? '实时盘面' : analysis.sessionLabel || '市场状态';
+
   document.getElementById('market-summary-grid').innerHTML = `
     <div class="stat-card">
-      <div class="stat-label">${escapeHtml(analysis.sessionLabel || '市场状态')} · 情绪诊断</div>
-      <div class="stat-value ${dirClass(analysis.avgCorePct)}">${escapeHtml(analysis.mood || '震荡')}</div>
-      <div class="stat-sub">核心三指均值 ${fmtPct(analysis.avgCorePct)}</div>
+      <div class="stat-label">${escapeHtml(sessionTitle)} · 情绪诊断</div>
+      <div class="stat-value ${dirClass(avgCorePct)}">${escapeHtml(analysis.mood || '震荡')}</div>
+      <div class="stat-sub">核心三指均值 ${fmtPct(avgCorePct)}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">上证指数 · 开盘表现</div>
       <div class="stat-value ${dirClass(sh.changePct)}">${fmtNum(sh.price)} <span style="font-size:14px;">${fmtPct(sh.changePct)}</span></div>
-      <div class="stat-sub">开盘缺口：${escapeHtml(analysis.openGapLabel || '--')}</div>
+      <div class="stat-sub">开盘缺口：${escapeHtml(openGapLabel || '--')}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">沪深两市成交额</div>
-      <div class="stat-value">${analysis.totalAmountTrillion ? `${analysis.totalAmountTrillion} 万亿` : '--'}</div>
-      <div class="stat-sub">${analysis.totalAmountYi ? `约 ${analysis.totalAmountYi} 亿元` : '等待量能数据'}</div>
+      <div class="stat-value">${totalAmountTrillion ? `${totalAmountTrillion} 万亿` : '--'}</div>
+      <div class="stat-sub">${totalAmountYi ? `约 ${totalAmountYi} 亿元` : '等待量能数据'}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">创业板指 · 成长风向</div>
@@ -294,7 +327,7 @@ function renderOverview(isLive = false) {
         <span class="index-change ${badgeClass(item.changePct)}">${fmtPct(item.changePct)}</span>
         <div class="index-foot">
           <span>开 ${fmtNum(item.open)}</span>
-          <span>高 ${fmtNum(item.high)} / 低 ${fmtNum(item.low)}</span>
+          <span>${fmtNum(item.low)} ~ ${fmtNum(item.high)}</span>
         </div>
       </div>`
       )
