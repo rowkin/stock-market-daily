@@ -114,6 +114,7 @@
           <div class="panel-title-row">
             <h3 id="overview-chart-title">📈 指数趋势图 · 上证指数</h3>
             <div class="range-chips" id="overview-range-chips">
+              <button id="btn-ai-overview" class="btn btn-sm btn-primary" type="button">🤖 AI 一键诊断</button>
               <button class="filter-chip" data-days="20" type="button">20日</button>
               <button class="filter-chip active" data-days="60" type="button">60日</button>
               <button class="filter-chip" data-days="120" type="button">120日</button>
@@ -159,6 +160,7 @@
           <div class="panel-title-row">
             <h3 id="watch-chart-title">📊 个股趋势分析</h3>
             <div class="range-chips" id="watch-range-chips">
+              <button id="btn-ai-watch" class="btn btn-sm btn-primary" type="button">🤖 AI 一键诊断</button>
               <button class="filter-chip" data-days="20" type="button">20日</button>
               <button class="filter-chip active" data-days="60" type="button">60日</button>
               <button class="filter-chip" data-days="120" type="button">120日</button>
@@ -257,7 +259,7 @@
         </div>
 
         <div class="settings-section">
-          <h3>3. 看板显示偏好</h3>
+          <h3>3. 看板显示偏好与配置备份（本地 localStorage）</h3>
           <label class="form-field">
             <span>涨跌配色习惯</span>
             <select id="cfg-color-scheme">
@@ -265,11 +267,74 @@
               <option value="intl">绿涨红跌（国际标准）</option>
             </select>
           </label>
+          <div class="settings-inline-actions">
+            <button id="btn-export-config" class="btn btn-sm btn-ghost" type="button">导出配置与自选股 JSON</button>
+            <label class="btn btn-sm btn-ghost" style="cursor:pointer;">
+              导入配置 JSON
+              <input id="input-import-config" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+          <p class="help-note">💾 自选股列表与设置项均保存在当前浏览器的 <code>localStorage</code> 中，跨设备或无痕模式可通过上方按钮一键导出/导入备份。</p>
+        </div>
+
+        <div class="settings-section">
+          <h3>4. AI 分析助手模型配置（支持开源 / 自定义大模型）</h3>
+          <div class="form-grid">
+            <label class="form-field">
+              <span>分析引擎 / 模型预设</span>
+              <select id="cfg-ai-preset">
+                <option value="builtin">内置免费量化引擎（零密钥即用）</option>
+                <option value="siliconflow">SiliconFlow 开源模型 (Qwen2.5-7B)</option>
+                <option value="deepseek">DeepSeek (deepseek-chat)</option>
+                <option value="qwen">阿里云百炼 (qwen-plus)</option>
+                <option value="custom">自定义 OpenAI 兼容模型</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span>模型名称 (Model ID)</span>
+              <input id="cfg-ai-model" type="text" placeholder="例如 Qwen/Qwen2.5-7B-Instruct" />
+            </label>
+          </div>
+          <label class="form-field">
+            <span>API Base URL（OpenAI 兼容接口地址）</span>
+            <input id="cfg-ai-base-url" type="url" placeholder="https://api.siliconflow.cn/v1" />
+          </label>
+          <label class="form-field" style="margin-top: 10px;">
+            <span>API Key（仅保存在本地浏览器，不上传服务器存储）</span>
+            <input id="cfg-ai-api-key" type="password" placeholder="留空则自动使用内置免费技术面量化引擎" />
+          </label>
         </div>
       </div>
       <div class="modal-footer">
         <button id="btn-reset-settings" class="btn btn-ghost" type="button">恢复默认</button>
         <button id="btn-save-settings" class="btn btn-primary" type="button">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI 一键诊断 Modal -->
+  <div id="ai-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="ai-modal-title">🤖 AI 趋势与技术面一键诊断</h2>
+        <button id="btn-close-ai" class="btn btn-sm btn-ghost" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="ai-indicators-strip" class="ai-indicators-strip"></div>
+        <div id="ai-report-body" class="ai-report-body">
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-box"></div>
+        </div>
+        <div class="ai-ask-row">
+          <input id="ai-followup-input" type="text" placeholder="可追加提问（如：当前适合分批定投吗？支撑位在哪？）" />
+          <button id="btn-ai-rerun" class="btn btn-sm btn-primary" type="button">重新分析</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span id="ai-model-badge" class="meta-pill" style="margin-right:auto;">引擎：就绪</span>
+        <button id="btn-ai-open-settings" class="btn btn-ghost" type="button">切换开源/自定义模型</button>
+        <button id="btn-ai-done" class="btn btn-primary" type="button">关闭</button>
       </div>
     </div>
   </div>

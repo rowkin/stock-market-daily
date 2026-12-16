@@ -13,7 +13,19 @@ const DEFAULT_SETTINGS = {
   refreshInterval: 0,
   feishuWebhook: '',
   feishuSecret: '',
-  colorScheme: 'cn'
+  colorScheme: 'cn',
+  aiPreset: 'builtin',
+  aiBaseUrl: '',
+  aiModel: '',
+  aiApiKey: ''
+};
+
+const AI_PRESETS = {
+  builtin: { baseUrl: '', model: '' },
+  siliconflow: { baseUrl: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct' },
+  deepseek: { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+  qwen: { baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+  custom: { baseUrl: '', model: '' }
 };
 
 const DEFAULT_WATCHLIST = [
@@ -46,6 +58,8 @@ const state = {
   selectedWatchName: '标普500ETF',
   watchDays: 60,
   liveQuotes: {},
+  loadedKlines: {},
+  aiTarget: { symbol: 'sh000001', name: '上证指数' },
   refreshTimer: null
 };
 
@@ -425,6 +439,7 @@ async function renderChartInto(container, metaBar, symbol, days) {
       return;
     }
 
+    state.loadedKlines[symbol] = kline;
     const bars = kline.bars.slice(-days);
     drawSvgChart(container, bars);
 
@@ -808,6 +823,92 @@ async function pushFeishuCard(isTest = false) {
   }
 }
 
+function renderSimpleMarkdown(md = '') {
+  const escaped = escapeHtml(md);
+  return escaped
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m}</ul>`)
+    .replace(/\n{2,}/g, '<br/>')
+    .replace(/\n/g, '<br/>');
+}
+
+function findQuoteForSymbol(symbol) {
+  if (state.liveQuotes[symbol]) return state.liveQuotes[symbol];
+  const snap = getActiveSnapshot();
+  const all = [
+    ...(snap?.aShareIndices || []),
+    ...(snap?.globalIndices || []),
+    ...(snap?.watchlist || [])
+  ];
+  return all.find((x) => x.symbol === symbol) || { symbol, name: state.aiTarget.name };
+}
+
+async function runAiDiagnosis(symbol, name, question = '') {
+  state.aiTarget = { symbol, name };
+  const modal = document.getElementById('ai-modal');
+  const titleEl = document.getElementById('ai-modal-title');
+  const stripEl = document.getElementById('ai-indicators-strip');
+  const bodyEl = document.getElementById('ai-report-body');
+  const badgeEl = document.getElementById('ai-model-badge');
+
+  titleEl.textContent = `🤖 AI 趋势诊断 · ${name} (${symbol})`;
+  stripEl.innerHTML = '';
+  bodyEl.innerHTML = '<div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-box"></div>';
+  badgeEl.textContent = '分析中...';
+  modal.classList.remove('hidden');
+
+  try {
+    let kline = state.loadedKlines[symbol] || getActiveSnapshot()?.klines?.[symbol];
+    if (!kline?.bars?.length) {
+      const params = new URLSearchParams({
+        symbol,
+        days: '60',
+        source: state.settings.primarySource,
+        failover: String(state.settings.failover)
+      });
+      kline = await fetchJson(`/api/kline?${params.toString()}`);
+      state.loadedKlines[symbol] = kline;
+    }
+
+    const quote = findQuoteForSymbol(symbol);
+    const res = await fetch('/api/ai-analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quote,
+        bars: (kline?.bars || []).slice(-60),
+        question,
+        aiConfig: {
+          baseUrl: state.settings.aiBaseUrl,
+          model: state.settings.aiModel,
+          apiKey: state.settings.aiApiKey
+        }
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+    const ind = data.indicators || {};
+    stripEl.innerHTML = [
+      `MA5: <b>${ind.ma5 ?? '--'}</b>`,
+      `MA20: <b>${ind.ma20 ?? '--'}</b>`,
+      `RSI(14): <b>${ind.rsi14 ?? '--'}</b>`,
+      `20日支撑: <b>${ind.support20 ?? '--'}</b>`,
+      `20日压力: <b>${ind.resistance20 ?? '--'}</b>`
+    ]
+      .map((t) => `<span class="ai-ind-pill">${t}</span>`)
+      .join('');
+
+    badgeEl.textContent = `引擎: ${data.modelUsed || '内置量化'}`;
+    bodyEl.innerHTML = renderSimpleMarkdown(data.analysis || '');
+  } catch (err) {
+    badgeEl.textContent = '分析失败';
+    bodyEl.innerHTML = `<p class="section-hint">AI 诊断出错: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
 function openSettingsModal() {
   document.getElementById('cfg-primary-source').value = state.settings.primarySource;
   document.getElementById('cfg-refresh-interval').value = String(state.settings.refreshInterval);
@@ -816,6 +917,10 @@ function openSettingsModal() {
   document.getElementById('cfg-feishu-webhook').value = state.settings.feishuWebhook || '';
   document.getElementById('cfg-feishu-secret').value = state.settings.feishuSecret || '';
   document.getElementById('cfg-color-scheme').value = state.settings.colorScheme || 'cn';
+  document.getElementById('cfg-ai-preset').value = state.settings.aiPreset || 'builtin';
+  document.getElementById('cfg-ai-base-url').value = state.settings.aiBaseUrl || '';
+  document.getElementById('cfg-ai-model').value = state.settings.aiModel || '';
+  document.getElementById('cfg-ai-api-key').value = state.settings.aiApiKey || '';
   document.getElementById('feishu-test-status').textContent = '';
   document.getElementById('settings-modal').classList.remove('hidden');
 }
@@ -919,6 +1024,68 @@ function bindEvents() {
     refreshWatchlistQuotes();
   });
 
+  // AI 一键诊断弹窗绑定
+  document.getElementById('btn-ai-overview').addEventListener('click', () => {
+    runAiDiagnosis(state.selectedOverviewSymbol, state.selectedOverviewName);
+  });
+  document.getElementById('btn-ai-watch').addEventListener('click', () => {
+    runAiDiagnosis(state.selectedWatchSymbol, state.selectedWatchName);
+  });
+  document.getElementById('btn-close-ai').addEventListener('click', () => {
+    document.getElementById('ai-modal').classList.add('hidden');
+  });
+  document.getElementById('btn-ai-done').addEventListener('click', () => {
+    document.getElementById('ai-modal').classList.add('hidden');
+  });
+  document.getElementById('btn-ai-open-settings').addEventListener('click', () => {
+    document.getElementById('ai-modal').classList.add('hidden');
+    openSettingsModal();
+  });
+  document.getElementById('btn-ai-rerun').addEventListener('click', () => {
+    const q = document.getElementById('ai-followup-input').value.trim();
+    runAiDiagnosis(state.aiTarget.symbol, state.aiTarget.name, q);
+  });
+
+  // AI 模型预设联动
+  document.getElementById('cfg-ai-preset').addEventListener('change', (e) => {
+    const preset = AI_PRESETS[e.target.value];
+    if (!preset) return;
+    document.getElementById('cfg-ai-base-url').value = preset.baseUrl;
+    document.getElementById('cfg-ai-model').value = preset.model;
+  });
+
+  // 导出/导入配置 JSON
+  document.getElementById('btn-export-config').addEventListener('click', () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      settings: state.settings,
+      watchlist: state.watchlist
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `stock-market-daily-config-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById('input-import-config').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed.settings) saveSettings(parsed.settings);
+      if (Array.isArray(parsed.watchlist) && parsed.watchlist.length) saveWatchlist(parsed.watchlist);
+      applyThemeAndColors();
+      openSettingsModal();
+      refreshWatchlistQuotes();
+      alert('配置与自选股导入成功！');
+    } catch (err) {
+      alert(`导入失败: ${err.message}`);
+    }
+    e.target.value = '';
+  });
+
   // 保存/重置设置
   document.getElementById('btn-save-settings').addEventListener('click', () => {
     saveSettings({
@@ -928,7 +1095,11 @@ function bindEvents() {
       customBaseUrl: document.getElementById('cfg-custom-url').value.trim(),
       feishuWebhook: document.getElementById('cfg-feishu-webhook').value.trim(),
       feishuSecret: document.getElementById('cfg-feishu-secret').value.trim(),
-      colorScheme: document.getElementById('cfg-color-scheme').value
+      colorScheme: document.getElementById('cfg-color-scheme').value,
+      aiPreset: document.getElementById('cfg-ai-preset').value,
+      aiBaseUrl: document.getElementById('cfg-ai-base-url').value.trim(),
+      aiModel: document.getElementById('cfg-ai-model').value.trim(),
+      aiApiKey: document.getElementById('cfg-ai-api-key').value.trim()
     });
     applyThemeAndColors();
     setupAutoRefresh();

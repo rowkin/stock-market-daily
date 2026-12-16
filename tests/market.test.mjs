@@ -4,6 +4,7 @@ import { normalizeSymbol, toEastmoneySecid, toTencentCode, toSinaCode, toYahooSy
 import { calcMA, analyzeTrendBars, analyzeMarketSnapshot } from '../scripts/analyzer.mjs';
 import { buildProviderOrder } from '../scripts/providers.mjs';
 import { buildFeishuCard } from '../scripts/notify-feishu.mjs';
+import { computeTechnicalSummary } from '../functions/api/ai-analyze.js';
 
 test('symbol normalization and multi-source mapping', () => {
   assert.equal(normalizeSymbol('600519'), 'sh600519');
@@ -62,4 +63,18 @@ test('feishu card builder produces valid interactive card payload', () => {
   });
   assert.equal(card.msg_type, 'interactive');
   assert.ok(card.card.header.title.content.includes('2026-12-15'));
+});
+
+test('AI technical summary computes MA5/MA20/RSI and support/resistance', () => {
+  const bars = Array.from({ length: 20 }, (_, i) => ({
+    date: `2026-12-${String(i + 1).padStart(2, '0')}`,
+    open: 3600 + i,
+    close: 3605 + i * 2,
+    high: 3615 + i * 2,
+    low: 3595 + i
+  }));
+  const res = computeTechnicalSummary({ symbol: 'sh000001', name: '上证指数', price: 3643, changePct: 0.5 }, bars);
+  assert.ok(res.indicators.ma5 > res.indicators.ma20);
+  assert.ok(res.indicators.rsi14 > 50);
+  assert.ok(res.quantReport.includes('上证指数'));
 });
