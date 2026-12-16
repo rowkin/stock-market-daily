@@ -871,10 +871,29 @@ function bindEvents() {
     applyThemeAndColors();
   });
 
-  // 搜索个股
+  // 搜索个股（支持清空自动收起、Escape 收起、点击外部收起）
+  const searchInput = document.getElementById('stock-search-input');
+  const searchResultsBox = document.getElementById('stock-search-results');
+  const hideSearchResults = () => {
+    searchResultsBox.classList.add('hidden');
+    searchResultsBox.innerHTML = '';
+  };
+
   document.getElementById('btn-stock-search').addEventListener('click', handleStockSearch);
-  document.getElementById('stock-search-input').addEventListener('keydown', (e) => {
+  searchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') handleStockSearch();
+    if (e.key === 'Escape') hideSearchResults();
+  });
+  searchInput.addEventListener('input', () => {
+    if (!searchInput.value.trim()) hideSearchResults();
+  });
+  searchInput.addEventListener('search', () => {
+    if (!searchInput.value.trim()) hideSearchResults();
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.search-anchor')) {
+      searchResultsBox.classList.add('hidden');
+    }
   });
   document.getElementById('btn-reset-watchlist').addEventListener('click', () => {
     saveWatchlist([...DEFAULT_WATCHLIST]);

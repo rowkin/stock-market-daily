@@ -131,13 +131,15 @@
     <section id="tab-watchlist" class="tab-panel">
       <div class="search-hero panel-card">
         <div class="search-hero-row">
-          <div class="search-input-wrap">
-            <input id="stock-search-input" type="search" placeholder="输入股票代码、名称或拼音首字母（如 600519、贵州茅台、513500、AAPL）..." autocomplete="off" />
-            <button id="btn-stock-search" class="btn btn-primary" type="button">搜索标的</button>
+          <div class="search-anchor">
+            <div class="search-input-wrap">
+              <input id="stock-search-input" type="search" placeholder="输入股票代码、名称或拼音首字母（如 600519、贵州茅台、513500、AAPL）..." autocomplete="off" />
+              <button id="btn-stock-search" class="btn btn-primary" type="button">搜索标的</button>
+            </div>
+            <div id="stock-search-results" class="search-results hidden"></div>
           </div>
           <span class="section-hint">支持沪深京 A股、场内 ETF、港股与美股，添加后自动保存在本地并实时刷新</span>
         </div>
-        <div id="stock-search-results" class="search-results hidden"></div>
       </div>
 
       <div class="two-col-layout watchlist-layout">
