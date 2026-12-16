@@ -510,8 +510,10 @@ table.data-table th { color: var(--text-muted); font-weight: 600; }
 .modal-dialog {
   width: 100%;
   max-width: 640px;
-  max-height: 90vh;
-  overflow-y: auto;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -523,10 +525,17 @@ table.data-table th { color: var(--text-muted); font-weight: 600; }
   align-items: center;
   padding: 14px 18px;
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
 }
 .modal-footer { border-bottom: none; border-top: 1px solid var(--border); justify-content: flex-end; gap: 8px; }
 .modal-header h2 { margin: 0; font-size: 16px; }
-.modal-body { padding: 16px 18px; }
+.modal-body {
+  padding: 16px 18px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
 .settings-section { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .settings-section:last-child { border-bottom: none; margin-bottom: 0; }
 .settings-section h3 { margin: 0 0 10px; font-size: 14px; color: var(--primary); }

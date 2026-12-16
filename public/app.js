@@ -922,6 +922,8 @@ function openSettingsModal() {
   document.getElementById('cfg-ai-model').value = state.settings.aiModel || '';
   document.getElementById('cfg-ai-api-key').value = state.settings.aiApiKey || '';
   document.getElementById('feishu-test-status').textContent = '';
+  document.getElementById('ai-test-status').textContent = '';
+  document.getElementById('backup-status').textContent = '';
   document.getElementById('settings-modal').classList.remove('hidden');
 }
 
@@ -1054,19 +1056,53 @@ function bindEvents() {
     document.getElementById('cfg-ai-model').value = preset.model;
   });
 
+  // AI 模型自检
+  document.getElementById('btn-test-ai').addEventListener('click', async () => {
+    const statusEl = document.getElementById('ai-test-status');
+    statusEl.textContent = '自检中...';
+    try {
+      const res = await fetch('/api/ai-analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'test',
+          aiConfig: {
+            baseUrl: document.getElementById('cfg-ai-base-url').value.trim(),
+            model: document.getElementById('cfg-ai-model').value.trim(),
+            apiKey: document.getElementById('cfg-ai-api-key').value.trim()
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      statusEl.textContent = `✅ ${data.message}`;
+    } catch (err) {
+      statusEl.textContent = `❌ 自检失败: ${err.message}`;
+    }
+  });
+
   // 导出/导入配置 JSON
   document.getElementById('btn-export-config').addEventListener('click', () => {
+    const statusEl = document.getElementById('backup-status');
     const payload = {
       exportedAt: new Date().toISOString(),
       settings: state.settings,
       watchlist: state.watchlist
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const jsonStr = JSON.stringify(payload, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `stock-market-daily-config-${new Date().toISOString().slice(0, 10)}.json`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1500);
+    if (statusEl) statusEl.textContent = '✅ 已触发下载备份文件';
   });
 
   document.getElementById('input-import-config').addEventListener('change', async (e) => {

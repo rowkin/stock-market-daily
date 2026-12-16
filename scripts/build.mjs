@@ -78,10 +78,21 @@ async function generateRssFeed() {
   }
 }
 
+async function injectCacheBusting() {
+  const version = Date.now().toString(36);
+  const indexPath = path.join(DIST_DIR, 'index.html');
+  let html = await fs.readFile(indexPath, 'utf8');
+  html = html
+    .replace('./styles.css', `./styles.css?v=${version}`)
+    .replace('./app.js', `./app.js?v=${version}`);
+  await fs.writeFile(indexPath, html);
+}
+
 async function main() {
   await fs.rm(DIST_DIR, { recursive: true, force: true });
   await copyDir(PUBLIC_DIR, DIST_DIR);
   await copyDir(DATA_DIR, path.join(DIST_DIR, 'data'));
+  await injectCacheBusting();
   await generateRssFeed();
   console.log('[build] 构建完成 -> dist/');
 }

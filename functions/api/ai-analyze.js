@@ -85,16 +85,60 @@ function jsonResponse(data, status = 200) {
 export async function onRequestPost({ request }) {
   try {
     const body = await request.json();
-    const quote = body?.quote || {};
-    const bars = Array.isArray(body?.bars) ? body.bars : [];
-    const question = String(body?.question || '').trim();
+    const action = body?.action || 'analyze';
     const aiConfig = body?.aiConfig || {};
-
-    const tech = computeTechnicalSummary(quote, bars);
-
     const apiKey = String(aiConfig.apiKey || '').trim();
     const baseUrl = String(aiConfig.baseUrl || '').trim().replace(/\/$/, '');
     const model = String(aiConfig.model || '').trim();
+
+    if (action === 'test') {
+      if (!apiKey || !baseUrl || !model) {
+        return jsonResponse({
+          ok: true,
+          mode: 'quant-builtin',
+          message: '内置免费技术面量化引擎已就绪（无需 API Key）'
+        });
+      }
+      const started = Date.now();
+      const testRes = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: 'ping' }],
+          max_tokens: 12,
+          temperature: 0
+        }),
+        signal: AbortSignal.timeout(12000)
+      });
+      const latencyMs = Date.now() - started;
+      if (!testRes.ok) {
+        const errText = await testRes.text();
+        return jsonResponse({
+          ok: false,
+          latencyMs,
+          error: `HTTP ${testRes.status}: ${errText.slice(0, 160)}`
+        }, 400);
+      }
+      const testJson = await testRes.json();
+      const reply = testJson?.choices?.[0]?.message?.content || 'ok';
+      return jsonResponse({
+        ok: true,
+        mode: 'llm',
+        model,
+        latencyMs,
+        message: `连通成功 (${model} · ${latencyMs}ms · 响应: ${reply.slice(0, 30)})`
+      });
+    }
+
+    const quote = body?.quote || {};
+    const bars = Array.isArray(body?.bars) ? body.bars : [];
+    const question = String(body?.question || '').trim();
+
+    const tech = computeTechnicalSummary(quote, bars);
 
     // 若未配置外部大模型 Key，直接返回零配置内置量化诊断
     if (!apiKey || !baseUrl || !model) {
