@@ -126,12 +126,37 @@ async function fetchJson(url) {
   return res.json();
 }
 
+const CACHE_LATEST_KEY = 'stock_radar_cached_latest_v1';
+
 async function loadInitialData() {
+  // 1. 先尝试从 localStorage 毫秒级首屏渲染，再后台拉取最新数据
+  try {
+    const cached = localStorage.getItem(CACHE_LATEST_KEY);
+    if (cached) {
+      const latestData = JSON.parse(cached);
+      state.currentDate = latestData.date;
+      state.dayData = {
+        date: state.currentDate,
+        latest: latestData,
+        openSnapshot: latestData.sessionMode === 'open' ? latestData : null,
+        closeSnapshot: latestData.sessionMode === 'close' ? latestData : null
+      };
+      renderOverview();
+    }
+  } catch {
+    // ignore cache parse error
+  }
+
   try {
     const [indexData, latestData] = await Promise.all([
       fetchJson('./data/index.json'),
       fetchJson('./data/latest.json')
     ]);
+    try {
+      localStorage.setItem(CACHE_LATEST_KEY, JSON.stringify(latestData));
+    } catch {
+      // ignore quota
+    }
     state.indexData = indexData;
     state.currentDate = indexData.latestDate || latestData.date;
     state.dayData = {
@@ -140,16 +165,6 @@ async function loadInitialData() {
       openSnapshot: latestData.sessionMode === 'open' ? latestData : null,
       closeSnapshot: latestData.sessionMode === 'close' ? latestData : null
     };
-
-    // 拉取当日完整档案（包含 openSnapshot 与 closeSnapshot）
-    if (state.currentDate) {
-      fetchJson(`./data/daily/${state.currentDate}.json`)
-        .then((fullDay) => {
-          state.dayData = fullDay;
-          renderOverview();
-        })
-        .catch(() => {});
-    }
 
     renderDateStrip();
     renderOverview();
@@ -383,22 +398,26 @@ async function loadWatchChart(symbol, name, days) {
 }
 
 async function renderChartInto(container, metaBar, symbol, days) {
-  container.innerHTML = '<div class="skeleton skeleton-box"></div>';
   metaBar.innerHTML = '';
   try {
-    // 优先尝试实时 K 线 API，失败则回退静态快照中的 klines
-    let kline;
-    try {
-      const params = new URLSearchParams({
-        symbol,
-        days: String(days),
-        source: state.settings.primarySource,
-        failover: String(state.settings.failover)
-      });
-      kline = await fetchJson(`/api/kline?${params.toString()}`);
-    } catch {
-      const snap = getActiveSnapshot();
-      kline = snap?.klines?.[symbol];
+    // 优先使用静态快照中已预置的 60 日 K 线（0ms 渲染），仅在需要更长周期或快照缺失时请求实时接口
+    const snap = getActiveSnapshot();
+    const cachedKline = snap?.klines?.[symbol];
+    let kline = cachedKline && cachedKline.bars?.length >= days ? cachedKline : null;
+
+    if (!kline) {
+      container.innerHTML = '<div class="skeleton skeleton-box"></div>';
+      try {
+        const params = new URLSearchParams({
+          symbol,
+          days: String(days),
+          source: state.settings.primarySource,
+          failover: String(state.settings.failover)
+        });
+        kline = await fetchJson(`/api/kline?${params.toString()}`);
+      } catch {
+        kline = cachedKline;
+      }
     }
 
     if (!kline?.bars?.length) {

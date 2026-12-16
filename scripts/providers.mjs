@@ -12,7 +12,7 @@ import {
   PROVIDER_CATALOG
 } from './symbols.mjs';
 
-const DEFAULT_TIMEOUT_MS = 7000;
+const DEFAULT_TIMEOUT_MS = 2800;
 
 function toNum(v, fallback = 0) {
   const n = Number(v);
