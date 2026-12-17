@@ -42,6 +42,13 @@ jobs:
           SESSION_MODE: ${{ github.event.inputs.session_mode || 'auto' }}
         run: npm run crawl
 
+      - name: Generate AI market insight (with fallback)
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_BASE_URL: ${{ vars.AI_BASE_URL || 'https://api.siliconflow.cn/v1' }}
+          AI_MODEL: ${{ vars.AI_MODEL || 'Qwen/Qwen2.5-7B-Instruct' }}
+        run: npm run ai-insight
+
       - name: Run unit tests & build static site
         env:
           DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.rowkin.xyz' }}

@@ -5,6 +5,7 @@ import { calcMA, analyzeTrendBars, analyzeMarketSnapshot } from '../scripts/anal
 import { buildProviderOrder } from '../scripts/providers.mjs';
 import { buildFeishuCard } from '../scripts/notify-feishu.mjs';
 import { computeTechnicalSummary } from '../functions/api/ai-analyze.js';
+import { buildSnapshotFingerprint, extractJsonObject, buildFallbackInsight } from '../scripts/ai-insight.mjs';
 
 test('symbol normalization and multi-source mapping', () => {
   assert.equal(normalizeSymbol('600519'), 'sh600519');
@@ -77,4 +78,20 @@ test('AI technical summary computes MA5/MA20/RSI and support/resistance', () => 
   assert.ok(res.indicators.ma5 > res.indicators.ma20);
   assert.ok(res.indicators.rsi14 > 50);
   assert.ok(res.quantReport.includes('上证指数'));
+});
+
+test('ai-insight fingerprint dedup, JSON extraction, and fallback', () => {
+  const sample = {
+    date: '2026-12-17',
+    sessionMode: 'close',
+    aShareIndices: [{ price: 3622 }, { price: 10800 }],
+    watchlist: [{ name: '标普500ETF', price: 2.51, changePct: -1.14 }],
+    analysis: { sessionLabel: '全天收盘复盘', mood: '震荡分化', avgCorePct: 0.1, totalAmountTrillion: 1.4, totalAmountYi: 14000, signals: [], principles: [] }
+  };
+  assert.equal(buildSnapshotFingerprint(sample), '2026-12-17|close|3622|10800|14000');
+  const parsed = extractJsonObject('```json\n{"summary":"ok","strategyList":[]}\n```');
+  assert.equal(parsed.summary, 'ok');
+  const fb = buildFallbackInsight(sample, 'test');
+  assert.equal(fb.mode, 'quant-fallback');
+  assert.equal(fb.strategyList.length, 1);
 });

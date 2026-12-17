@@ -28,12 +28,30 @@ function fmtPct(v) {
 
 export function buildFeishuCard(latest, dashboardUrl = 'https://stock-market-daily.rowkin.xyz') {
   const analysis = latest.analysis || {};
+  const aiInsight = latest.aiInsight || null;
   const aShares = latest.aShareIndices || [];
   const globals = latest.globalIndices || [];
   const watchlist = latest.watchlist || [];
 
   const headerColor =
     analysis.moodLevel === 'bullish' ? 'red' : analysis.moodLevel === 'bearish' ? 'green' : 'blue';
+
+  const strategyLines = aiInsight?.strategyList?.length
+    ? [
+        '',
+        `**💡 应对策略建议**（${aiInsight.modelUsed || '智能分析'}）`,
+        ...(aiInsight.summary ? [`> ${aiInsight.summary}`] : []),
+        ...aiInsight.strategyList.map((s) => `• **${s.name}**｜${s.status} → ${s.advice}`)
+      ]
+    : [
+        '',
+        '**⭐ 重点关注标的**',
+        ...watchlist.slice(0, 4).map((w) => `• ${w.name}：${fmtNum(w.price)}（${fmtPct(w.changePct)}）`)
+      ];
+
+  const signalItems = aiInsight?.signals?.length
+    ? aiInsight.signals
+    : (analysis.signals || []).map((s) => s.title);
 
   const sections = [
     `**市场情绪**：${analysis.mood || '--'}（核心三指均值 ${fmtPct(analysis.avgCorePct)}）`,
@@ -44,12 +62,10 @@ export function buildFeishuCard(latest, dashboardUrl = 'https://stock-market-dai
     '',
     '**🌐 全球常见指数**',
     ...globals.map((i) => `• ${i.name}：${fmtNum(i.price)}（${fmtPct(i.changePct)}）`),
+    ...strategyLines,
     '',
-    '**⭐ 重点关注标的**',
-    ...watchlist.slice(0, 4).map((w) => `• ${w.name}：${fmtNum(w.price)}（${fmtPct(w.changePct)}）`),
-    '',
-    '**🚨 企稳与风控信号**',
-    ...(analysis.signals || []).map((s) => `• ${s.title}`),
+    '**🚨 需要监控的企稳信号**',
+    ...signalItems.map((title) => `• ${title}`),
     '',
     `⚠️ ${analysis.disclaimer || '以上分析仅供参考，不构成投资建议。市场有风险，投资需谨慎。'}`
   ];

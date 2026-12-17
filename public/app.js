@@ -374,7 +374,8 @@ function renderOverview(isLive = false) {
     });
   });
 
-  // 渲染企稳信号
+  // 渲染企稳信号与 AI 策略建议
+  const aiInsight = snap.aiInsight || null;
   const signalsHtml = (analysis.signals || [])
     .map(
       (s) => `
@@ -385,9 +386,22 @@ function renderOverview(isLive = false) {
     )
     .join('');
 
-  const principlesHtml = (analysis.principles || []).map((p) => `<li>${escapeHtml(p)}</li>`).join('');
+  const aiStrategyHtml = aiInsight?.strategyList?.length
+    ? `
+    <div class="signal-item info" style="margin-top:8px;">
+      <div class="signal-title">🤖 策略应对建议 <span class="index-code">(${escapeHtml(aiInsight.modelUsed || '量化规则')})</span></div>
+      ${aiInsight.summary ? `<div class="signal-detail" style="margin-bottom:6px;">${escapeHtml(aiInsight.summary)}</div>` : ''}
+      ${aiInsight.strategyList
+        .map((st) => `<div class="signal-detail">• <b>${escapeHtml(st.name)}</b>（${escapeHtml(st.status)}）：${escapeHtml(st.advice)}</div>`)
+        .join('')}
+    </div>`
+    : '';
+
+  const principlesList = aiInsight?.principles?.length ? aiInsight.principles : analysis.principles || [];
+  const principlesHtml = principlesList.map((p) => `<li>${escapeHtml(p)}</li>`).join('');
   document.getElementById('signals-body').innerHTML = `
     ${signalsHtml || '<p class="section-hint">暂无异常信号</p>'}
+    ${aiStrategyHtml}
     <div class="principles-box">
       <strong>💡 操作原则与观察要点</strong>
       <ul>${principlesHtml}</ul>

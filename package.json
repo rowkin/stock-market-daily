@@ -8,6 +8,7 @@
   },
   "scripts": {
     "crawl": "node scripts/crawl.mjs",
+    "ai-insight": "node scripts/ai-insight.mjs",
     "notify": "node scripts/notify-feishu.mjs",
     "build": "node scripts/build.mjs",
     "dev": "npm run build && npx wrangler pages dev dist --compatibility-date=2025-01-01",
