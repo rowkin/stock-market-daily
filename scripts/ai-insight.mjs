@@ -121,7 +121,7 @@ async function generateAiInsight(latest) {
         temperature: 0.3,
         max_tokens: 700
       }),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(30000)
     });
 
     if (!res.ok) {
