@@ -56,13 +56,6 @@ jobs:
           npm test
           npm run build
 
-      - name: Push card to Feishu group bot
-        env:
-          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
-          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
-          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.rowkin.xyz' }}
-        run: npm run notify
-
       - name: Commit & push daily market archive
         run: |
           git config user.name "github-actions[bot]"
@@ -85,3 +78,10 @@ jobs:
           else
             echo "CLOUDFLARE_API_TOKEN not set; skipping GitHub Actions deploy (Cloudflare Git integration or local wrangler can still deploy)."
           fi
+
+      - name: Push card to Feishu group bot
+        env:
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://stock-market-daily.rowkin.xyz' }}
+        run: npm run notify
