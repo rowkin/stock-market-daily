@@ -1,8 +1,16 @@
 {
-  "latestDate": "2026-12-24",
-  "updatedAt": "2026-12-24T14:42:07.241Z",
-  "updatedAtCst": "2026-12-24 22:42:07 CST",
+  "latestDate": "2026-12-25",
+  "updatedAt": "2026-12-25T08:04:25.111Z",
+  "updatedAtCst": "2026-12-25 16:04:25 CST",
   "dates": [
+    {
+      "date": "2026-12-25",
+      "hasOpen": false,
+      "hasClose": true,
+      "shPrice": 3557.74,
+      "shPct": -0.72,
+      "mood": "显著承压"
+    },
     {
       "date": "2026-12-24",
       "hasOpen": false,
