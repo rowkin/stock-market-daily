@@ -1,8 +1,16 @@
 {
-  "latestDate": "2026-12-31",
-  "updatedAt": "2026-12-31T15:07:46.644Z",
-  "updatedAtCst": "2026-12-31 23:07:46 CST",
+  "latestDate": "2027-01-01",
+  "updatedAt": "2027-01-01T08:54:10.783Z",
+  "updatedAtCst": "2027-01-01 16:54:10 CST",
   "dates": [
+    {
+      "date": "2027-01-01",
+      "hasOpen": false,
+      "hasClose": true,
+      "shPrice": 3610.97,
+      "shPct": 0.76,
+      "mood": "普涨放晴"
+    },
     {
       "date": "2026-12-31",
       "hasOpen": false,
